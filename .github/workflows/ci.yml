@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bash syntax check (.sh)
+        run: |
+          rc=0
+          while IFS= read -r -d '' f; do
+            if ! bash -n "$f"; then
+              echo "FAIL: $f"
+              rc=1
+            fi
+          done < <(find . -name "*.sh" -not -path "./.git/*" -print0)
+          exit $rc
+
+      - name: Node syntax check (.mjs)
+        run: |
+          rc=0
+          while IFS= read -r -d '' f; do
+            if ! node --check "$f"; then
+              echo "FAIL: $f"
+              rc=1
+            fi
+          done < <(find . -name "*.mjs" -not -path "./.git/*" -print0)
+          exit $rc
+
+      - name: PowerShell syntax check (.ps1)
+        shell: pwsh
+        run: |
+          $failed = $false
+          Get-ChildItem -Recurse -Filter *.ps1 |
+            Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } |
+            ForEach-Object {
+              $errors = $null
+              [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors) | Out-Null
+              if ($errors -and $errors.Count -gt 0) {
+                Write-Host ("::error file={0}::{1}" -f $_.FullName, $errors[0].Message)
+                $script:failed = $true
+              } else {
+                Write-Host "ok: $($_.Name)"
+              }
+            }
+          if ($failed) { exit 1 }
+
+      - name: Toolkit preflight (bundle sync + integration gates)
+        run: node klic-figma-toolkit/run-local-verification.mjs
