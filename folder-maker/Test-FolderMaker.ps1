@@ -7,12 +7,15 @@ $GuiScriptPath = Join-Path $Root 'Folder-Maker-GUI.ps1'
 $CaseDir = Join-Path $Root '.test-cases'
 $OutputRoot = Join-Path $Root '.test-output'
 
+# Prefer pwsh (Linux CI runners) and fall back to Windows PowerShell.
+$PowerShellBin = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
+
 function Assert-True($Condition, [string]$Message) {
   if (-not $Condition) { throw $Message }
 }
 
 function Invoke-FolderMaker([string[]]$ToolArgs, [int]$ExpectedExitCode) {
-  & powershell -NoProfile -ExecutionPolicy Bypass -File $ScriptPath @ToolArgs
+  & $PowerShellBin -NoProfile -ExecutionPolicy Bypass -File $ScriptPath @ToolArgs
   $actual = $LASTEXITCODE
   if ($actual -ne $ExpectedExitCode) {
     throw "Expected exit code $ExpectedExitCode but got $actual. Args: $($ToolArgs -join ' ')"
@@ -41,7 +44,7 @@ $sampleOut = Join-Path $OutputRoot 'sample'
 Invoke-FolderMaker -ToolArgs @('-CsvPath', $sampleCsv, '-OutDir', $sampleOut) -ExpectedExitCode 0
 Assert-True (Test-Path -LiteralPath (Join-Path $sampleOut '_folder-maker-logs')) 'Sample dry-run should write logs.'
 
-& powershell -NoProfile -ExecutionPolicy Bypass -File $GuiScriptPath -SmokeTest
+& $PowerShellBin -NoProfile -ExecutionPolicy Bypass -File $GuiScriptPath -SmokeTest
 if ($LASTEXITCODE -ne 0) { throw 'Folder Maker GUI smoke test failed.' }
 
 $tabCsv = Join-Path $CaseDir 'tab-english.tsv'

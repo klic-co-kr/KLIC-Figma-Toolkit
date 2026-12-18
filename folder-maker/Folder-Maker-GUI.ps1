@@ -90,7 +90,9 @@ function Run-FolderMaker([bool]$Execute) {
   $previousLocation = Get-Location
   try {
     Set-Location (Split-Path -Parent $Root)
-    $result = & powershell -NoProfile -ExecutionPolicy Bypass -File $Generator @toolArgs 2>&1
+    # Prefer pwsh (Linux CI runners) and fall back to Windows PowerShell.
+    $GeneratorBin = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
+    $result = & $GeneratorBin -NoProfile -ExecutionPolicy Bypass -File $Generator @toolArgs 2>&1
     foreach ($line in $result) { Append-Output ([string]$line) }
     Append-Output ''
     Append-Output "ExitCode: $LASTEXITCODE"
