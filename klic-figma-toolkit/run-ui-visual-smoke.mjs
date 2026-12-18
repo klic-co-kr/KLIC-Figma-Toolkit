@@ -48,7 +48,9 @@ async function removeDirWithRetry(dir) {
 
 async function waitForJson(port, chrome) {
   const url = `http://127.0.0.1:${port}/json/list`;
-  for (let i = 0; i < 60; i++) {
+  // Shared CI runners can take well over the original 6s budget to cold-start
+  // headless Chrome; give it 30s before declaring the endpoint unavailable.
+  for (let i = 0; i < 300; i++) {
     if (chrome.exitCode !== null) break;
     try {
       const response = await fetch(url);
@@ -62,7 +64,10 @@ async function waitForJson(port, chrome) {
     }
     await delay(100);
   }
-  throw new Error('Chrome DevTools endpoint did not become available');
+  const reason = chrome.exitCode !== null
+    ? `chrome exited with code ${chrome.exitCode}`
+    : 'timeout waiting for /json/list';
+  throw new Error(`Chrome DevTools endpoint did not become available (${reason})`);
 }
 
 function connect(wsUrl) {
