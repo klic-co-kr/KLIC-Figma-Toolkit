@@ -12,8 +12,12 @@ if ($SmokeTest) {
   foreach ($path in @($Generator, $SampleCsv)) {
     if (-not (Test-Path -LiteralPath $path)) { throw "Missing required file: $path" }
   }
-  Add-Type -AssemblyName System.Windows.Forms
-  Add-Type -AssemblyName System.Drawing
+  # WinForms/Drawing only exist on Windows; verify them where present.
+  # ($IsLinux/$IsMacOS are $null on Windows PowerShell 5.1, so -not $null = true.)
+  if (-not $IsLinux -and -not $IsMacOS) {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+  }
   Write-Host 'Folder Maker GUI smoke test passed.'
   exit 0
 }
